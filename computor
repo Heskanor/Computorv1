@@ -2,9 +2,18 @@
 """Simple polynomial equation solver for Computor v1 mandatory part."""
 from __future__ import annotations
 
-import math
 import sys
 from typing import Dict
+
+
+def sqrt_newton(x: float, iterations: int = 20) -> float:
+    """Approximate sqrt(x) with Newton's method using only + - * /."""
+    if x <= 0:
+        return 0.0
+    guess = x if x >= 1 else 1.0  # start from a reasonable positive value
+    for _ in range(iterations):
+        guess = (guess + x / guess) / 2
+    return guess
 
 
 def parse_side(side: str) -> Dict[int, float]:
@@ -114,7 +123,7 @@ def solve(coeffs: Dict[int, float]) -> None:
     delta = b * b - 4 * a * c
     if delta > 0:
         print("Discriminant is strictly positive, the two solutions are:")
-        sqrt_delta = math.sqrt(delta)
+        sqrt_delta = sqrt_newton(delta)
         x1 = (-b + sqrt_delta) / (2 * a)
         x2 = (-b - sqrt_delta) / (2 * a)
         print(f"{x1:g}")
@@ -125,7 +134,7 @@ def solve(coeffs: Dict[int, float]) -> None:
         print(f"{x:g}")
     else:
         print("Discriminant is strictly negative, the two complex solutions are:")
-        sqrt_delta = math.sqrt(-delta)
+        sqrt_delta = sqrt_newton(-delta)
         real_part = -b / (2 * a)
         imag_part = sqrt_delta / (2 * a)
         print(f"{real_part:g} + {imag_part:g}i")
