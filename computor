@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Simple polynomial equation solver for Computor v1 mandatory part."""
+from __future__ import annotations
+
+import math
+import sys
+from typing import Dict
+
+
+def parse_side(side: str) -> Dict[int, float]:
+    """Return a mapping power -> coefficient for one side of the equation."""
+    # Remove every whitespace so we can split on + / - tokens safely.
+    compact = "".join(side.split())
+    if not compact:
+        return {}
+    # Manually cut tokens every time we meet + or - (except at position 0).
+    tokens = []
+    current = ""
+    for idx, ch in enumerate(compact):
+        if ch in "+-" and idx != 0:
+            if current:
+                tokens.append(current)
+            current = ch
+        else:
+            current += ch
+    if current:
+        tokens.append(current)
+    # Convert chunks such as '5*X^1' or '-3.2' to float/int pairs.
+    coeffs: Dict[int, float] = {}
+    for token in tokens:
+        if not token:
+            continue
+        if "*X^" in token.upper():
+            num, power = token.upper().split("*X^")
+            coef = float(num)
+            exp = int(power)
+        else:
+            coef = float(token)
+            exp = 0
+        coeffs[exp] = coeffs.get(exp, 0.0) + coef
+    if not coeffs:
+        raise ValueError("Could not parse equation side")
+    return coeffs
+
+
+def parse_equation(text: str) -> Dict[int, float]:
+    """Parse an equation string and move everything to the left side."""
+    if "=" not in text:
+        raise ValueError("Equation must contain '=' sign")
+    left, right = text.split("=", 1)
+    left_coeffs = parse_side(left)
+    right_coeffs = parse_side(right)
+    reduced: Dict[int, float] = left_coeffs.copy()
+    for exp, coef in right_coeffs.items():
+        reduced[exp] = reduced.get(exp, 0.0) - coef
+    return clean_coeffs(reduced)
+
+
+def clean_coeffs(coeffs: Dict[int, float]) -> Dict[int, float]:
+    """Remove coefficients that are effectively zero."""
+    cleaned = {exp: coef for exp, coef in coeffs.items() if abs(coef) > 1e-12}
+    return cleaned or {0: 0.0}
+
+
+def format_polynomial(coeffs: Dict[int, float]) -> str:
+    """Format polynomial like '4 * X^0 + 4 * X^1 - 9.3 * X^2'."""
+    parts = []
+    for idx, exp in enumerate(sorted(coeffs)):
+        coef = coeffs[exp]
+        if idx == 0:
+            parts.append(f"{coef:g} * X^{exp}")
+        else:
+            sign = "+" if coef >= 0 else "-"
+            parts.append(f" {sign} {abs(coef):g} * X^{exp}")
+    return "".join(parts)
+
+
+def polynomial_degree(coeffs: Dict[int, float]) -> int:
+    """Return the highest exponent with a non-zero coefficient."""
+    non_zero = [exp for exp, coef in coeffs.items() if abs(coef) > 1e-12]
+    return max(non_zero) if non_zero else 0
+
+
+def solve(coeffs: Dict[int, float]) -> None:
+    """Solve the polynomial (degree <= 2) and print the corresponding result."""
+    degree = polynomial_degree(coeffs)
+    print(f"Polynomial degree: {degree}")
+    if degree > 2:
+        print("The polynomial degree is strictly greater than 2, I can't solve.")
+        return
+    if degree == 0:
+        constant = coeffs.get(0, 0.0)
+        if abs(constant) < 1e-12:
+            print("Any real number is a solution.")
+        else:
+            print("No solution.")
+        return
+    if degree == 1:
+        # Equation looks like a·X + b = 0.
+        b = coeffs.get(0, 0.0)
+        a = coeffs.get(1, 0.0)
+        if abs(a) < 1e-12:
+            print("No solution.")
+            return
+        solution = -b / a
+        print("The solution is:")
+        print(f"{solution:g}")
+        return
+    # degree == 2
+    # Use the classical quadratic formula: Δ = b² - 4ac.
+    a = coeffs.get(2, 0.0)
+    b = coeffs.get(1, 0.0)
+    c = coeffs.get(0, 0.0)
+    delta = b * b - 4 * a * c
+    if delta > 0:
+        print("Discriminant is strictly positive, the two solutions are:")
+        sqrt_delta = math.sqrt(delta)
+        x1 = (-b + sqrt_delta) / (2 * a)
+        x2 = (-b - sqrt_delta) / (2 * a)
+        print(f"{x1:g}")
+        print(f"{x2:g}")
+    elif abs(delta) <= 1e-12:
+        print("Discriminant is zero, the solution is:")
+        x = -b / (2 * a)
+        print(f"{x:g}")
+    else:
+        print("Discriminant is strictly negative, the two complex solutions are:")
+        sqrt_delta = math.sqrt(-delta)
+        real_part = -b / (2 * a)
+        imag_part = sqrt_delta / (2 * a)
+        print(f"{real_part:g} + {imag_part:g}i")
+        print(f"{real_part:g} - {imag_part:g}i")
+
+
+def main() -> int:
+    if len(sys.argv) > 2:
+        print("Usage: ./computor \"a * X^0 + ... = ...\"")
+        return 1
+    if len(sys.argv) == 2:
+        equation = sys.argv[1]
+    else:
+        try:
+            equation = input().strip()
+        except EOFError:
+            return 0
+    if not equation:
+        return 0
+    try:
+        coeffs = parse_equation(equation)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 1
+    print(f"Reduced form: {format_polynomial(coeffs)} = 0")
+    solve(coeffs)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
